@@ -129,13 +129,15 @@ class Component(object):
 
 
 class Label(object):
-    __slots__ = ('kind', 'text', 'anchor', 'position', 'strength', 'size')
+    __slots__ = ('kind', 'text', 'anchor', 'position', 'pixel', 'strength',
+                 'size')
 
-    def __init__(self, kind, text, anchor, position, strength, size):
+    def __init__(self, kind, text, anchor, position, pixel, strength, size):
         self.kind = kind
         self.text = text
         self.anchor = anchor
         self.position = position  # anchor pulled towards the camera
+        self.pixel = pixel        # anchor on screen, origin bottom left
         self.strength = strength  # 1.0 is full colour, lower is dimmed
         self.size = size          # estimated pixel (width, height)
 
@@ -225,8 +227,11 @@ def sample(count, limit=MAX_SCAN):
 
 
 def text_size(text, font_size):
-    """Rough pixel size of a label, used only to keep labels apart."""
-    return int(len(text) * font_size * 0.62) + 8, int(font_size * 1.5)
+    """Pixel size of a label's backing box.
+
+    Estimated generously, because Maya clips text that overflows its box.
+    """
+    return int(len(text) * font_size * 0.7) + 8, int(font_size * 1.5)
 
 
 class _ScreenGrid(object):
@@ -281,7 +286,7 @@ def layout(components, view, settings):
                 pixel[0] - width * 0.5, pixel[1],
                 pixel[0] + width * 0.5, pixel[1] + height):
             continue
-        chosen.append((back, depth, text, (width, height), component))
+        chosen.append((back, depth, text, (width, height), pixel, component))
 
     if not chosen:
         return []
@@ -289,11 +294,12 @@ def layout(components, view, settings):
     span = max(max(c[1] for c in chosen) - near, 1e-9)
     labels = []
     # Farthest first, so nearer labels are painted over the ones behind.
-    for back, depth, text, size, component in sorted(
+    for back, depth, text, size, pixel, component in sorted(
             chosen, key=lambda c: (c[0], c[1]), reverse=True):
         strength = 1.0
         if settings.depth_mode == DEPTH_FADE:
             strength = 0.3 if back else 1.0 - 0.45 * (depth - near) / span
         labels.append(Label(component.kind, text, component.anchor,
-                            view.pull(component.anchor), strength, size))
+                            view.pull(component.anchor), pixel, strength,
+                            size))
     return labels

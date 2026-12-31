@@ -172,13 +172,17 @@ class FakeMayaTest(unittest.TestCase):
     def test_depth_modes(self):
         self.settings.fields = {('vertex', 'index')}
         self.state.targets = [(self.path, None)]
-        for mode, xray in (('fade', True), ('xray', True),
-                           ('occlude', False)):
+        for mode, on_top in (('fade', True), ('xray', True),
+                             ('occlude', False)):
             self.settings.depth_mode = mode
             data, manager = self.draw()
-            self.assertEqual(manager.text.call_count, 6)
-            self.assertEqual(manager.beginDrawInXray.called, xray)
-            self.assertEqual(manager.endDrawInXray.called, xray)
+            self.assertEqual(manager.text2d.call_count, 6 if on_top else 0)
+            self.assertEqual(manager.text.call_count, 0 if on_top else 6)
+            # Has no effect on text in Maya, so relying on it is a bug.
+            manager.beginDrawInXray.assert_not_called()
+            # Labels must not steal clicks from the mesh.
+            manager.beginDrawable.assert_called_once_with(
+                self.plugin.omr.MUIDrawManager.kNonSelectable, 0)
 
     def test_deleted_or_hidden_mesh_is_skipped(self):
         self.settings.fields = {('vertex', 'index')}

@@ -72,6 +72,8 @@ The Maya-facing code is only tested against a fake API, so check these by hand:
 
 - Labels follow a mesh while it is dragged, deformed and played back.
 - Each depth mode behaves as described, with a second object in front.
+- Labels sit on their components in Fade and X-ray, including in split views.
+- Clicking a label selects the mesh behind it, not the overlay.
 - Text is legible with the dark backing on and off.
 - Bake, undo, rename and delete.
 - Closing the tool, opening a new scene, and saving leave no overlay node.

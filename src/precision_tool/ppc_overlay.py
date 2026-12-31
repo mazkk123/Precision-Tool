@@ -103,31 +103,33 @@ class OverlayDrawOverride(omr.MPxDrawOverride):
     def addUIDrawables(self, objPath, drawManager, frameContext, data):
         if not isinstance(data, OverlayData) or not data.labels:
             return
-        drawManager.beginDrawable()
-        if data.on_top:
-            drawManager.beginDrawInXray()
+        # Non-selectable, so clicking a label picks the mesh underneath.
+        drawManager.beginDrawable(omr.MUIDrawManager.kNonSelectable, 0)
         drawManager.setFontSize(data.font_size)
         drawManager.setFontWeight(omr.MUIDrawManager.kWeightBold)
         drawManager.setPointSize(max(4.0, data.font_size * 0.35))
+        # beginDrawInXray only affects MUIDrawManager.mesh(), not text, so
+        # labels that must stay on top are drawn in screen space instead.
+        if data.on_top:
+            draw_point, draw_text = drawManager.point2d, drawManager.text2d
+        else:
+            draw_point, draw_text = drawManager.point, drawManager.text
         for label in data.labels:
             # Dim towards dark grey as well as by alpha, so faded labels
             # still read on light backgrounds.
             s = label.strength
-            color = om.MColor(
-                [c * s + 0.25 * (1.0 - s) for c in core.COLORS[label.kind]]
-                + [0.35 + 0.65 * s])
-            position = om.MPoint(*label.position)
-            drawManager.setColor(color)
-            drawManager.point(position)
+            position = (om.MPoint(label.pixel[0], label.pixel[1], 0.0)
+                        if data.on_top else om.MPoint(*label.position))
+            size = backing = None
             if data.background:
-                drawManager.text(
-                    position, label.text, omr.MUIDrawManager.kCenter,
-                    list(label.size), om.MColor((0.06, 0.06, 0.07, 0.8 * s)))
-            else:
-                drawManager.text(
-                    position, label.text, omr.MUIDrawManager.kCenter)
-        if data.on_top:
-            drawManager.endDrawInXray()
+                size = list(label.size)
+                backing = om.MColor((0.06, 0.06, 0.07, 0.8 * s))
+            drawManager.setColor(om.MColor(
+                [c * s + 0.25 * (1.0 - s) for c in core.COLORS[label.kind]]
+                + [0.35 + 0.65 * s]))
+            draw_point(position)
+            draw_text(position, label.text, omr.MUIDrawManager.kCenter,
+                      size, backing, True)  # True: text changes often
         drawManager.endDrawable()
 
 
